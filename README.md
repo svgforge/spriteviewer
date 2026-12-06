@@ -7,6 +7,10 @@ A small, clean **[PySide6](https://doc.qt.io/qtforpython-6/)** desktop app that 
 SVG sprite (e.g. `icons.svg`), extracts icons from `symbol`, `defs`, `stack`, and `view`
 sprites, and presents them in a responsive tile grid.
 
+> Create sprites with [svgforge-ng](https://github.com/svgforge/svgforge-ng)
+> or [svgforge](https://github.com/svgforge/svgforge); spriteviewer reads
+> their `symbol`, `defs`, `stack` and `view` sprites.
+
 ![Sprite Viewer screenshot](docs/screenshot.png)
 
 ## Features
@@ -138,8 +142,10 @@ python3 install.py --system
 
 ### Prebuilt binaries
 
-No Python needed: every [release][release-url] ships an AppImage (Linux
-x86_64), a Windows `.exe`, and macOS builds for arm64 and x86_64. These are
+No Python needed: every [release][release-url] ships an AppImage
+(`spriteviewer-<version>-x86_64.AppImage`), a Windows executable
+(`spriteviewer-<version>-windows-x86_64.exe`), and macOS archives
+(`spriteviewer-<version>-macos-arm64.zip` / `…-macos-x86_64.zip`). These are
 built directly by GitHub Actions and are **not code-signed** — macOS Gatekeeper
 and Windows SmartScreen will warn, and starting them requires an explicit
 override.
