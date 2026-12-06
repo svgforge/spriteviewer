@@ -30,13 +30,15 @@ sprites, and presents them in a responsive tile grid.
 
 - Python 3.10+
 - PySide6 6.12+
-- resvg-py 0.5+ (optional but recommended; falls back to QtSvg when missing)
+- defusedxml 0.7.1+ (hardened XML parsing of untrusted sprites)
+- resvg-py 0.5+ (installed by default; at runtime the app falls back to QtSvg
+  when it is missing)
 
 ## Quick start (from source)
 
 ```sh
 python3 -m venv --system-site-packages .venv   # project-local virtualenv
-.venv/bin/python -m pip install -r requirements.txt   # PySide6 + resvg-py
+.venv/bin/python -m pip install -r requirements.txt   # PySide6 + defusedxml + resvg-py
 ./main.py                                      # opens the default sprite at 64 px
 ./main.py --size 32                            # same sprite, sized 32 px
 ./main.py icons.svg --size 64                  # a different sprite file
@@ -48,6 +50,14 @@ python3 -m venv --system-site-packages .venv   # project-local virtualenv
 virtualenv exists, so icons always render with the full **resvg** feature set
 (gradients, filters, …) instead of the reduced QtSvg fallback. Starting via
 `.venv/bin/python main.py` (or an activated venv) works the same way.
+
+For development, install the project in editable mode instead of the bare
+requirements — this also adds `pytest` and `ruff`:
+
+```sh
+.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/python -m pytest
+```
 
 ### Command-line options
 
@@ -115,11 +125,30 @@ System-wide installation (requires root/admin):
 python3 install.py --system
 ```
 
-### Via pip
+### Via pip (PyPI)
 
 ```sh
-pip install .
-spriteviewer            # launch the installed command
+pip install spriteviewer          # or: pip install --upgrade spriteviewer
+spriteviewer                     # launch the installed command
+```
+
+On PEP 668 managed systems (current Debian/Ubuntu/Fedora) pip refuses
+system-wide installs — use a virtualenv, `pipx install spriteviewer`, or the
+dedicated installer above.
+
+### Prebuilt binaries
+
+No Python needed: every [release][release-url] ships an AppImage (Linux
+x86_64), a Windows `.exe`, and macOS builds for arm64 and x86_64. These are
+built directly by GitHub Actions and are **not code-signed** — macOS Gatekeeper
+and Windows SmartScreen will warn, and starting them requires an explicit
+override.
+
+### From a local checkout
+
+```sh
+pip install .                    # installs the checked-out source
+spriteviewer
 ```
 
 ## Usage
