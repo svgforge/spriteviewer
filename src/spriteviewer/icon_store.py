@@ -129,18 +129,54 @@ class IconStore:
         return self._extract_stack(root, default_viewbox)
 
     def _extract_views(self, root) -> list[Icon]:
+        shapes = [child for child in root if child.tag == f"{{{SVG_NS}}}svg"]
+        used: set[int] = set()
         icons = []
-        for view in root.iter(f"{{{SVG_NS}}}view"):
+        for view in (child for child in root if child.tag == f"{{{SVG_NS}}}view"):
             icon_id = view.get("id")
             viewbox = view.get("viewBox")
             if not icon_id or not viewbox:
                 continue
-            icons.append(Icon(id=icon_id, svg=self._view_document(root, viewbox)))
+            shape = self._view_shape(shapes, used, viewbox)
+            if shape is None:
+                icons.append(Icon(id=icon_id, svg=self._view_document(root, viewbox)))
+                continue
+            used.add(id(shape))
+            icons.append(Icon(id=icon_id, svg=self._shape_document(shape)))
         return icons
 
     @staticmethod
+    def _view_shape(shapes, used, viewbox: str):
+        """The icon <svg> child of a <view>, matched by its position and size."""
+        target = IconStore._parse_viewbox(viewbox)
+        for shape in shapes:
+            if id(shape) in used:
+                continue
+            try:
+                geometry = tuple(
+                    float(shape.get(name, 0)) for name in ("x", "y", "width", "height")
+                )
+            except ValueError:
+                continue
+            if geometry == target:
+                return shape
+        return None
+
+    @staticmethod
+    def _shape_document(shape) -> str:
+        """Promote an icon's <svg> child to a standalone document.
+
+        The position is dropped so the result is a top-level <svg>; nested <svg>
+        elements are rejected by QtSvg (SVG Tiny).
+        """
+        document = copy.deepcopy(shape)
+        document.attrib.pop("x", None)
+        document.attrib.pop("y", None)
+        return ET.tostring(document, encoding="unicode")
+
+    @staticmethod
     def _view_document(root, viewbox: str) -> str:
-        """Crop the sprite to a <view> region by overriding the root viewBox."""
+        """Crop the whole sprite to a <view> region (fallback without icon shape)."""
         x, y, w, h = IconStore._parse_viewbox(viewbox)
         svg = copy.deepcopy(root)
         svg.set("viewBox", f"{x} {y} {w} {h}")
