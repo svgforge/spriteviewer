@@ -96,7 +96,18 @@ The optional `--size` flag accepts 16, 32, 64, 128 or 256 (default 64).
 
 ## Installation
 
-### Recommended: dedicated installer
+### Via pip (PyPI)
+
+```sh
+pip install spriteviewer          # or: pip install --upgrade spriteviewer
+spriteviewer                     # launch the installed command
+```
+
+On PEP 668 managed systems (current Debian/Ubuntu/Fedora) pip refuses
+system-wide installs — use a virtualenv, `pipx install spriteviewer`, or the
+dedicated installer below.
+
+### Dedicated installer
 
 `install.py` installs the app (pip) and registers it in your desktop session:
 
@@ -124,17 +135,6 @@ System-wide installation (requires root/admin):
 ```sh
 python3 install.py --system
 ```
-
-### Via pip (PyPI)
-
-```sh
-pip install spriteviewer          # or: pip install --upgrade spriteviewer
-spriteviewer                     # launch the installed command
-```
-
-On PEP 668 managed systems (current Debian/Ubuntu/Fedora) pip refuses
-system-wide installs — use a virtualenv, `pipx install spriteviewer`, or the
-dedicated installer above.
 
 ### Prebuilt binaries
 
