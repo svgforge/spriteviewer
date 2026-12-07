@@ -376,3 +376,19 @@ def test_view_without_icon_shape_falls_back_to_cropped_sprite():
     store = IconStore(xml=xml)
 
     assert 'viewBox="0.0 0.0 24.0 24.0"' in store.icons[0].svg
+
+
+@pytest.mark.skipif(not has_resvg(), reason="resvg-py is not installed")
+def test_resvg_failure_warns_and_falls_back_to_qtsvg(qapp, monkeypatch):
+    import spriteviewer.icon_store as icon_store_module
+
+    def broken_resvg(**_kwargs):
+        raise RuntimeError("resvg exploded")
+
+    monkeypatch.setattr(icon_store_module, "_resvg_svg_to_bytes", broken_resvg)
+    store = IconStore(xml=SPRITE, renderer="resvg")
+
+    with pytest.warns(UserWarning, match="resvg failed"):
+        image = store.render(store.icons[0], 32)
+
+    assert _visible_pixels(image) > 0

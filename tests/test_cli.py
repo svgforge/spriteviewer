@@ -3,7 +3,7 @@
 import pytest
 
 from spriteviewer import __version__
-from spriteviewer.app import parse_args
+from spriteviewer.app import main, parse_args
 from spriteviewer.main_window import DEFAULT_SIZE
 
 
@@ -93,5 +93,23 @@ def test_renderer_accepts_auto_and_resvg(argv, expected):
 def test_unknown_option_exits_with_code_2():
     with pytest.raises(SystemExit) as exit_info:
         parse_args(["--nope"])
+
+    assert exit_info.value.code == 2
+
+
+def test_missing_sprite_exits_with_code_2(tmp_path, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main([str(tmp_path / "nope.svg")])
+
+    assert exit_info.value.code == 2
+    assert "could not load" in capsys.readouterr().err
+
+
+def test_invalid_sprite_exits_with_code_2(tmp_path):
+    bad = tmp_path / "bad.svg"
+    bad.write_text("<svg><unclosed>", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as exit_info:
+        main([str(bad)])
 
     assert exit_info.value.code == 2

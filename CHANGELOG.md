@@ -6,6 +6,11 @@
 - `view` sprites now show their icons: each icon is built from the `<svg>`
   element matching its `<view>` region instead of being cropped out of the
   sprite, so QtSvg no longer drops them as nested `<svg>` elements.
+- Invalid or unreadable sprite files exit with a clear error message instead
+  of a traceback.
+
+### Changed
+- resvg render failures fall back to QtSvg with a warning instead of silently.
 
 ## 0.3 — 2026-11-21
 
