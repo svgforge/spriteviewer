@@ -14,6 +14,14 @@ SPRITE = (
 )
 
 
+def _is_highlight(color, highlight) -> bool:
+    return (
+        abs(color.red() - highlight.red()) <= 8
+        and abs(color.green() - highlight.green()) <= 8
+        and abs(color.blue() - highlight.blue()) <= 8
+    )
+
+
 def _close(window: MainWindow) -> None:
     window.close()
     if window._loader is not None:
@@ -88,22 +96,17 @@ def test_selected_item_fills_the_whole_cell(qapp):
         cell = window._grid.visualItemRect(window._grid.item(0))
         highlight = qapp.palette().highlight().color()
 
-        def is_highlight(color) -> bool:
-            return (
-                abs(color.red() - highlight.red()) <= 8
-                and abs(color.green() - highlight.green()) <= 8
-                and abs(color.blue() - highlight.blue()) <= 8
-            )
-
         # Sample in the left margin: inside the selection, outside the icon and
         # rounded corners.
         x = cell.x() + 5
-        assert not is_highlight(image.pixelColor(x, cell.y()))
-        assert not is_highlight(image.pixelColor(x, cell.y() + 1))
+        assert not _is_highlight(image.pixelColor(x, cell.y()), highlight)
+        assert not _is_highlight(image.pixelColor(x, cell.y() + 1), highlight)
         top = cell.y() + 6
         bottom = cell.y() + cell.height() - 6
         matching = sum(
-            1 for y in range(top, bottom) if is_highlight(image.pixelColor(x, y))
+            1
+            for y in range(top, bottom)
+            if _is_highlight(image.pixelColor(x, y), highlight)
         )
         assert matching >= (bottom - top) * 0.97
     finally:
@@ -136,22 +139,17 @@ def test_selection_looks_the_same_across_styles_and_palettes(qapp, style_name):
             cell = window._grid.visualItemRect(window._grid.item(0))
             highlight = qapp.palette().highlight().color()
 
-            def is_highlight(color) -> bool:
-                return (
-                    abs(color.red() - highlight.red()) <= 8
-                    and abs(color.green() - highlight.green()) <= 8
-                    and abs(color.blue() - highlight.blue()) <= 8
-                )
-
             # Sample in the left margin: inside the selection, outside the icon
             # and rounded corners.
             x = cell.x() + 5
-            assert not is_highlight(image.pixelColor(x, cell.y()))
-            assert not is_highlight(image.pixelColor(x, cell.y() + 1))
+            assert not _is_highlight(image.pixelColor(x, cell.y()), highlight)
+            assert not _is_highlight(image.pixelColor(x, cell.y() + 1), highlight)
             top = cell.y() + 6
             bottom = cell.y() + cell.height() - 6
             matching = sum(
-                1 for y in range(top, bottom) if is_highlight(image.pixelColor(x, y))
+                1
+                for y in range(top, bottom)
+                if _is_highlight(image.pixelColor(x, y), highlight)
             )
             assert matching >= (bottom - top) * 0.97
         finally:

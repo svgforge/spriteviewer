@@ -1,9 +1,11 @@
 """Tests for parsing and rendering SVG sprites."""
 
 import gzip
+import xml.etree.ElementTree as ET
 import zipfile
 
 import pytest
+from PySide6.QtGui import QImage
 
 from spriteviewer.icon_store import IconStore, has_resvg, resolve_renderer
 
@@ -286,8 +288,45 @@ def test_extract_view_sprite():
     store = IconStore(xml=VIEW_SPRITE)
 
     assert [icon.id for icon in store.icons] == ["icon-a", "icon-b"]
-    assert 'viewBox="0.0 0.0 24.0 24.0"' in store.icons[0].svg
-    assert 'viewBox="24.0 0.0 10.0 10.0"' in store.icons[1].svg
+    icon_a = ET.fromstring(store.icons[0].svg)
+    icon_b = ET.fromstring(store.icons[1].svg)
+    assert icon_a.get("viewBox") == "0 0 24 24"
+    assert icon_b.get("viewBox") == "0 0 10 10"
+    assert icon_a.get("x") is None
+    assert icon_b.get("y") is None
+
+
+VIEW_SPRITE_ALTERNATING = """\
+<svg xmlns="http://www.w3.org/2000/svg" width="34" height="24" viewBox="0 0 34 24">
+  <style>:root>svg{display:none}:root>view:target+svg{display:block}</style>
+  <view id="icon-a" viewBox="0 0 24 24"/>
+  <svg x="0" y="0" width="24" height="24" viewBox="0 0 24 24">
+    <rect width="24" height="24" fill="#000000"/>
+  </svg>
+  <view id="icon-b" viewBox="24 0 10 10"/>
+  <svg x="24" y="0" width="10" height="10" viewBox="0 0 10 10">
+    <circle cx="5" cy="5" r="5" fill="#ff0000"/>
+  </svg>
+</svg>
+"""
+
+
+def test_extract_view_sprite_pairs_alternating_views():
+    store = IconStore(xml=VIEW_SPRITE_ALTERNATING)
+
+    assert [icon.id for icon in store.icons] == ["icon-a", "icon-b"]
+    assert store.icons[0].svg.count("<svg") == 1
+    assert "<style" not in store.icons[0].svg
+
+
+def _visible_pixels(image) -> int:
+    image = image.convertToFormat(QImage.Format.Format_ARGB32)
+    return sum(
+        1
+        for y in range(image.height())
+        for x in range(image.width())
+        if (image.pixel(x, y) >> 24) & 0xFF
+    )
 
 
 def test_render_defs_sprite(qapp):
@@ -313,5 +352,43 @@ def test_render_view_sprite(qapp):
 
     image = store.render(store.icons[0], 32)
 
-    assert not image.isNull()
     assert image.width() == 32
+    assert _visible_pixels(image) > 0
+
+
+def test_render_alternating_view_sprite(qapp):
+    store = IconStore(xml=VIEW_SPRITE_ALTERNATING, renderer="qtsvg")
+
+    image = store.render(store.icons[1], 32)
+
+    assert _visible_pixels(image) > 0
+
+
+def test_view_without_icon_shape_falls_back_to_cropped_sprite():
+    xml = """\
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 24">
+  <view id="icon-a" viewBox="0 0 24 24"/>
+  <g transform="translate(0 0)">
+    <rect width="24" height="24" fill="#000000"/>
+  </g>
+</svg>
+"""
+    store = IconStore(xml=xml)
+
+    assert 'viewBox="0.0 0.0 24.0 24.0"' in store.icons[0].svg
+
+
+@pytest.mark.skipif(not has_resvg(), reason="resvg-py is not installed")
+def test_resvg_failure_warns_and_falls_back_to_qtsvg(qapp, monkeypatch):
+    import spriteviewer.icon_store as icon_store_module
+
+    def broken_resvg(**_kwargs):
+        raise RuntimeError("resvg exploded")
+
+    monkeypatch.setattr(icon_store_module, "_resvg_svg_to_bytes", broken_resvg)
+    store = IconStore(xml=SPRITE, renderer="resvg")
+
+    with pytest.warns(UserWarning, match="resvg failed"):
+        image = store.render(store.icons[0], 32)
+
+    assert _visible_pixels(image) > 0

@@ -110,7 +110,6 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._store = store
         self._icons = store.icons
-        self._master_icons: dict[int, QImage] = {}
         self._loader = None
         self._generation = 0
         self._resvg_check: QCheckBox | None = None
@@ -187,7 +186,6 @@ class MainWindow(QMainWindow):
         """Switch the backend at runtime and re-render the current sprite."""
         self._store.set_renderer(choice)
         self._sync_renderer_controls()
-        self._master_icons = {}
         for row in range(self._grid.count()):
             self._grid.item(row).setIcon(QIcon())
         self._start_loading()
@@ -289,7 +287,7 @@ class MainWindow(QMainWindow):
             return
         try:
             store = IconStore(Path(path), renderer=self._store.renderer)
-        except (OSError, ET.ParseError) as error:
+        except (OSError, ValueError, ET.ParseError) as error:
             QMessageBox.warning(
                 self, "Open Sprite", f"Could not load '{path}':\n{error}"
             )
@@ -303,7 +301,6 @@ class MainWindow(QMainWindow):
             self.setWindowTitle(self._title())
         self._store = store
         self._icons = store.icons
-        self._master_icons = {}
         self._sync_renderer_controls()
         self._populate_grid()
         self._update_status()
@@ -324,7 +321,7 @@ class MainWindow(QMainWindow):
         return [self._icons[index.row()] for index in self._grid.selectedIndexes()]
 
     def _build_context_menu(self, icons: list[Icon]) -> QMenu:
-        """Actions act on the icons passed in; add future actions here."""
+        """Context menu acting on the given icons."""
         menu = QMenu(self)
         menu.addAction("Copy id", lambda: self._copy_ids(icons))
         menu.addAction("Copy SVG", lambda: self._copy_svg(icons))
@@ -358,7 +355,6 @@ class MainWindow(QMainWindow):
     def _on_rendered(self, generation: int, index: int, image: QImage):
         if generation != self._generation:
             return  # stale result from a previous sprite
-        self._master_icons[index] = image
         self._grid.item(index).setIcon(QIcon(QPixmap.fromImage(image)))
 
     def closeEvent(self, event):

@@ -7,6 +7,10 @@ A small, clean **[PySide6](https://doc.qt.io/qtforpython-6/)** desktop app that 
 SVG sprite (e.g. `icons.svg`), extracts icons from `symbol`, `defs`, `stack`, and `view`
 sprites, and presents them in a responsive tile grid.
 
+> Create sprites with [svgforge-ng](https://github.com/svgforge/svgforge-ng)
+> or [svgforge](https://github.com/svgforge/svgforge); spriteviewer reads
+> their `symbol`, `defs`, `stack` and `view` sprites.
+
 ![Sprite Viewer screenshot](docs/screenshot.png)
 
 ## Features
@@ -30,26 +34,38 @@ sprites, and presents them in a responsive tile grid.
 
 - Python 3.10+
 - PySide6 6.12+
-- resvg-py 0.5+ (optional but recommended; falls back to QtSvg when missing)
+- defusedxml 0.7.1+ (hardened XML parsing of untrusted sprites)
+- resvg-py 0.5+ (installed by default; at runtime the app falls back to QtSvg
+  when it is missing)
 
-## Quick start (from source)
+## Installation
 
 ```sh
-python3 -m venv --system-site-packages .venv   # project-local virtualenv
-.venv/bin/python -m pip install -r requirements.txt   # PySide6 + resvg-py
-./main.py                                      # opens the default sprite at 64 px
-./main.py --size 32                            # same sprite, sized 32 px
-./main.py icons.svg --size 64                  # a different sprite file
-./main.py --renderer qtsvg                     # fast QtSvg backend (default)
-./main.py --renderer resvg                     # full SVG 1.1 (slower, higher fidelity)
+pip install spriteviewer          # or: pip install --upgrade spriteviewer
+spriteviewer                     # launch the installed command
 ```
 
-`./main.py` automatically re-executes itself with `.venv/bin/python` when that
-virtualenv exists, so icons always render with the full **resvg** feature set
-(gradients, filters, …) instead of the reduced QtSvg fallback. Starting via
-`.venv/bin/python main.py` (or an activated venv) works the same way.
+On PEP 668 managed systems (current Debian/Ubuntu/Fedora) install into a
+virtualenv or with `pipx install spriteviewer`.
 
-### Command-line options
+For a desktop entry — Linux `.desktop` + icon, macOS app bundle, Windows Start
+Menu shortcut — run the installer from a checkout (`--system` for a system-wide
+install):
+
+```sh
+python3 install.py
+```
+
+No Python needed: [releases][release-url] ship an AppImage
+(`spriteviewer-<version>-x86_64.AppImage`), a Windows executable
+(`spriteviewer-<version>-windows-x86_64.exe`) and macOS archives
+(`spriteviewer-<version>-macos-<arch>.zip`). They are built by GitHub Actions
+and **unsigned** — Gatekeeper and SmartScreen warn and need an explicit
+override.
+
+Running from a checkout: see [docs/development.md](docs/development.md).
+
+## Command-line options
 
 | Option | Values | Description |
 |---|---|---|
@@ -84,44 +100,6 @@ state of that checkbox.
 
 The optional `--size` flag accepts 16, 32, 64, 128 or 256 (default 64).
 
-## Installation
-
-### Recommended: dedicated installer
-
-`install.py` installs the app (pip) and registers it in your desktop session:
-
-```sh
-python3 install.py
-```
-
-It installs into the first of these that works:
-
-1. an active virtual environment,
-2. the current user's site-packages (`pip --user`),
-3. a dedicated venv under `~/.local/share/spriteviewer/venv`
-   (standard for PEP 668 managed systems).
-
-Afterwards the app is registered platform-dependent:
-
-| Platform | Registration |
-|---|---|
-| **Linux** | `.desktop` entry + hicolor icon in `~/.local/share` |
-| **macOS** | app bundle in `~/Applications/Sprite Viewer.app` |
-| **Windows** | Start Menu shortcut |
-
-System-wide installation (requires root/admin):
-
-```sh
-python3 install.py --system
-```
-
-### Via pip
-
-```sh
-pip install .
-spriteviewer            # launch the installed command
-```
-
 ## Usage
 
 - **Tile thumbnails** load asynchronously and scale to the selected size.
@@ -133,35 +111,13 @@ spriteviewer            # launch the installed command
 - **Multi-select** icons (Ctrl/Shift + click) to copy several at once.
 
 Any SVG file passed as an argument is used as the sprite, which also lets you
-hand it files from your file manager. `python -m spriteviewer` works the same
-way as `./main.py`.
+hand it files from your file manager. `spriteviewer icons.svg --size 32` works
+the same as `python -m spriteviewer` or `./main.py`.
 
 Compressed sprites are read transparently: gzip-packed files (`.svgz` or
 `.svg.gz`) and zip archives containing a single `.svg` (`.svg.zip`) work
 exactly like plain `.svg` files. A zip with several `.svg` members is rejected
 with a clear error — an icon pack is not a sprite.
-
-## Project structure
-
-```
-.
-├── main.py                  # development entry point (adds src/, re-execs into .venv)
-├── install.py               # cross-platform installer
-├── pyproject.toml           # packaging + `spriteviewer` console script
-├── requirements.txt         # runtime dependencies (PySide6, resvg-py)
-├── spriteviewer.desktop     # desktop entry template (Linux)
-├── docs/
-│   └── screenshot.png
-└── src/
-    └── spriteviewer/        # the package (PEP 517 src layout)
-        ├── __init__.py      # package exports
-        ├── __main__.py      # `python -m spriteviewer`
-        ├── app.py           # installed entry point / CLI parsing
-        ├── icon_store.py    # sprite parsing + SVG rendering (resvg/QtSvg)
-        ├── main_window.py   # toolbar, tile view, context menu
-        ├── icons.svg        # bundled sprite (package data)
-        └── spriteviewer.svg # bundled app icon (package data)
-```
 
 ## License
 

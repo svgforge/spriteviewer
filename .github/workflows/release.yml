@@ -12,8 +12,8 @@ jobs:
     name: Windows (.exe)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
@@ -22,13 +22,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e . pyinstaller
       - name: Build executable
+        shell: bash
         run: >
           pyinstaller --noconfirm --clean --windowed --onefile
-          --name spriteviewer --paths src --collect-all spriteviewer --collect-all resvg_py main.py
+          --name "spriteviewer-${GITHUB_REF_NAME#v}-windows-x86_64"
+          --paths src --collect-all spriteviewer --collect-all resvg_py main.py
       - uses: actions/upload-artifact@v7
         with:
           name: windows-exe
-          path: dist/spriteviewer.exe
+          path: dist/spriteviewer-*.exe
           if-no-files-found: error
 
   macos:
@@ -43,8 +45,8 @@ jobs:
           - runner: macos-latest
             arch: arm64
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
@@ -72,8 +74,8 @@ jobs:
     name: Linux (AppImage)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip

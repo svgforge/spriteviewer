@@ -35,14 +35,11 @@ def _venv_python() -> Path | None:
 
 def _reexec_in_venv() -> None:
     """Replace this process with ``.venv``'s interpreter (once, if present)."""
-    if os.environ.get("_SPRITEVIEWER_VENV") == "1":
-        return  # already re-executed; never loop
     python = _venv_python()
     if python is None:
         return  # no virtualenv: fall back to the current interpreter
     if Path(sys.prefix).resolve() == (PROJECT_ROOT / ".venv").resolve():
         return  # already running inside the virtualenv
-    os.environ["_SPRITEVIEWER_VENV"] = "1"
     os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
 
 

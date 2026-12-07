@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import gzip
+import warnings
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
@@ -129,18 +130,54 @@ class IconStore:
         return self._extract_stack(root, default_viewbox)
 
     def _extract_views(self, root) -> list[Icon]:
+        shapes = [child for child in root if child.tag == f"{{{SVG_NS}}}svg"]
+        used: set[int] = set()
         icons = []
-        for view in root.iter(f"{{{SVG_NS}}}view"):
+        for view in (child for child in root if child.tag == f"{{{SVG_NS}}}view"):
             icon_id = view.get("id")
             viewbox = view.get("viewBox")
             if not icon_id or not viewbox:
                 continue
-            icons.append(Icon(id=icon_id, svg=self._view_document(root, viewbox)))
+            shape = self._view_shape(shapes, used, viewbox)
+            if shape is None:
+                icons.append(Icon(id=icon_id, svg=self._view_document(root, viewbox)))
+                continue
+            used.add(id(shape))
+            icons.append(Icon(id=icon_id, svg=self._shape_document(shape)))
         return icons
 
     @staticmethod
+    def _view_shape(shapes, used, viewbox: str):
+        """The icon <svg> child of a <view>, matched by its position and size."""
+        target = IconStore._parse_viewbox(viewbox)
+        for shape in shapes:
+            if id(shape) in used:
+                continue
+            try:
+                geometry = tuple(
+                    float(shape.get(name, 0)) for name in ("x", "y", "width", "height")
+                )
+            except ValueError:
+                continue
+            if geometry == target:
+                return shape
+        return None
+
+    @staticmethod
+    def _shape_document(shape) -> str:
+        """Promote an icon's <svg> child to a standalone document.
+
+        The position is dropped so the result is a top-level <svg>; nested <svg>
+        elements are rejected by QtSvg (SVG Tiny).
+        """
+        document = copy.deepcopy(shape)
+        document.attrib.pop("x", None)
+        document.attrib.pop("y", None)
+        return ET.tostring(document, encoding="unicode")
+
+    @staticmethod
     def _view_document(root, viewbox: str) -> str:
-        """Crop the sprite to a <view> region by overriding the root viewBox."""
+        """Crop the whole sprite to a <view> region (fallback without icon shape)."""
         x, y, w, h = IconStore._parse_viewbox(viewbox)
         svg = copy.deepcopy(root)
         svg.set("viewBox", f"{x} {y} {w} {h}")
@@ -155,7 +192,7 @@ class IconStore:
             if not icon_id:
                 continue
             viewbox = self._parse_viewbox(symbol.get("viewBox", default_viewbox))
-            icons.append(Icon(id=icon_id, svg=self._symbol_document(symbol, viewbox)))
+            icons.append(Icon(id=icon_id, svg=self._wrap_document(symbol, viewbox)))
         return icons
 
     def _extract_defs(self, root, default_viewbox: str) -> list[Icon]:
@@ -198,8 +235,8 @@ class IconStore:
         return x, y, w, h
 
     @staticmethod
-    def _symbol_document(symbol, viewbox) -> str:
-        """Wrap a symbol into a standalone SVG document."""
+    def _wrap_document(element, viewbox) -> str:
+        """Wrap an element's children into a standalone SVG document."""
         x, y, w, h = viewbox
         svg = ET.Element(
             f"{{{SVG_NS}}}svg",
@@ -209,7 +246,7 @@ class IconStore:
                 "height": f"{h}",
             },
         )
-        for child in copy.deepcopy(symbol):
+        for child in copy.deepcopy(element):
             svg.append(child)
         return ET.tostring(svg, encoding="unicode")
 
@@ -225,39 +262,23 @@ class IconStore:
             element.set("height", f"{h}")
             return ET.tostring(element, encoding="unicode")
 
-        if element.tag == f"{{{SVG_NS}}}symbol":
-            viewbox = IconStore._parse_viewbox(element.get("viewBox", default_viewbox))
-            return IconStore._symbol_document(element, viewbox)
-
         viewbox = IconStore._parse_viewbox(element.get("viewBox", default_viewbox))
-        return IconStore._to_document(element, viewbox)
-
-    @staticmethod
-    def _to_document(element, viewbox) -> str:
-        """Wrap an element's children into a standalone SVG document."""
-        x, y, w, h = viewbox
-        svg = ET.Element(
-            f"{{{SVG_NS}}}svg",
-            {
-                "viewBox": f"{x} {y} {w} {h}",
-                "width": f"{w}",
-                "height": f"{h}",
-            },
-        )
-        for child in copy.deepcopy(element):
-            svg.append(child)
-        return ET.tostring(svg, encoding="unicode")
+        return IconStore._wrap_document(element, viewbox)
 
     def render(self, icon: Icon, size: int) -> QImage:
         """Render an icon into a transparent QImage of the given edge size."""
         if self._renderer == "resvg":
             try:
                 png = _resvg_svg_to_bytes(svg_string=icon.svg, width=size, height=size)
+            except Exception as error:  # noqa: BLE001 - resvg raises unspecific types
+                warnings.warn(
+                    f"resvg failed for '{icon.id}', falling back to QtSvg: {error}",
+                    stacklevel=2,
+                )
+            else:
                 image = QImage()
                 if png and image.loadFromData(png):
                     return image
-            except Exception:  # noqa: BLE001, S110 - fall back per icon
-                pass  # one bad glyph must not blank the whole view
         return _render_qtsvg(icon.svg, size)
 
 

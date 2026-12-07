@@ -79,12 +79,7 @@ def in_virtualenv() -> bool:
 
 
 def install_package(python: str | Path, *flags: str) -> None:
-    args = [str(python), "-m", "pip", "install", *flags, str(ROOT)]
-    try:
-        run(*args)
-    except subprocess.CalledProcessError:
-        log("retrying without build isolation")
-        run(*args[:1], *(a for a in args[1:-1]), "--no-build-isolation", args[-1])
+    run(str(python), "-m", "pip", "install", *flags, str(ROOT))
 
 
 def app_venv() -> Path:

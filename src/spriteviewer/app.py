@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import getopt
 import sys
+import xml.etree.ElementTree as ET
 from importlib import resources
 from pathlib import Path
 from typing import NoReturn
@@ -97,10 +98,13 @@ def main(argv: list[str] | None = None) -> int:
     sprite_path, size, renderer = parse_args(sys.argv[1:] if argv is None else argv)
     if renderer == "resvg" and not has_resvg():
         _fail("resvg-py is not installed; use '--renderer qtsvg' or install resvg-py")
+    try:
+        store = IconStore(sprite_path, renderer=renderer)
+    except (OSError, ValueError, ET.ParseError) as error:
+        _fail(f"could not load '{sprite_path}': {error}")
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(_asset("spriteviewer.svg"))))
 
-    store = IconStore(sprite_path, renderer=renderer)
     window = MainWindow(store, initial_size=size, sprite_path=sprite_path)
     window.show()
 
